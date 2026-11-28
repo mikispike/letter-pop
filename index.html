@@ -287,7 +287,8 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     P: ["pizza", "🍕"], Q: ["queen", "👸"], R: ["rainbow", "🌈"], S: ["sun", "☀️"], T: ["tiger", "🐯"],
     U: ["umbrella", "☂️"], V: ["violin", "🎻"], W: ["whale", "🐳"], X: ["x-ray", "🩻"], Y: ["yo-yo", "🪀"], Z: ["zebra", "🦓"]
   };
-  var SOUND = { A: "aah", B: "buh", C: "kuh", D: "duh", E: "eh", F: "fuh", G: "guh", H: "huh", I: "ih", J: "juh", K: "kuh", L: "luh", M: "muh", N: "nuh", O: "aw", P: "puh", Q: "kwuh", R: "ruh", S: "suh", T: "tuh", U: "uh", V: "vuh", W: "wuh", X: "ks", Y: "yuh", Z: "zuh" };
+  var SOUND = { A: "aah", B: "buh", C: "kuh", D: "duh", E: "eh", F: "fuh", G: "guh", H: "huh", I: "ih", J: "juh", K: "kuh", L: "luh", M: "muh", N: "nuh", O: "aw", P: "puh", Q: "kwuh", R: "ruh", S: "suh", T: "tuh", U: "uh", V: "vuh", W: "wuh", X: "ksuh", Y: "yuh", Z: "zuh" };
+  var NAME = { A: "ay", B: "bee", C: "see", D: "dee", E: "ee", F: "eff", G: "jee", H: "aitch", I: "eye", J: "jay", K: "kay", L: "el", M: "em", N: "en", O: "oh", P: "pee", Q: "cue", R: "are", S: "ess", T: "tee", U: "you", V: "vee", W: "double you", X: "ex", Y: "why", Z: "zee" };
   function phon(L) { return SOUND[L]; }
   function phonLine(L) { return SOUND[L] + ", " + SOUND[L] + ", " + WORDS[L][0] + "."; }
   var CONFUSABLE = ["BDPQ", "MNWU", "IJLT", "CEGO", "FEPR", "VUYX", "KXHN", "SZ"];
@@ -678,7 +679,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     $("streak").textContent = play.streak > 1 ? "🔥 " + play.streak + " in a row!" : "Tap the matching letter!";
     play.timer = setTimeout(function () { promptSpeak(target); }, 450);
   }
-  function promptSpeak(L) { speak([{ id: "P-find", text: "Find the letter that says" }, { id: "L-" + L, text: phon(L) + "." }]); }
+  function promptSpeak(L) { speak([{ id: "P-find", text: "Find the letter" }, { id: null, text: NAME[L] + "." }]); }
   function choose(tile) {
     if (play.locked) return;
     if (tile.L === play.target) {
@@ -689,12 +690,12 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       addStar();
       var praise = PRAISE[rnd(PRAISE.length)];
       $("streak").textContent = "⭐ " + praise;
-      speak([{ id: "P-yes", text: "Yes! " + praise }, { id: "L-" + tile.L, text: phonLine(tile.L) }]);
+      speak([{ id: "P-yes", text: "Yes! " + praise }, { id: null, text: "That's the letter " + NAME[tile.L] + "." }]);
       play.timer = setTimeout(newRound, 2600);
     } else {
       play.wrong++; play.streak = 0; sfx.boop();
       tile.wrap.classList.remove("shake"); void tile.wrap.offsetWidth; tile.wrap.classList.add("shake");
-      speak([{ id: "P-try", text: "That says " + phon(tile.L) + ". Try again!" }]);
+      speak([{ id: "P-try", text: "That's the letter " + NAME[tile.L] + ". Try again!" }]);
       $("streak").textContent = "Try again, you can do it!";
       if (play.wrong >= 2) play.tiles.forEach(function (t) { if (t.L === play.target) t.wrap.classList.add("hint"); });
     }
@@ -704,7 +705,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   /* ---------- parent screen: record your own voice ---------- */
   var vState = { sel: "L-A", mr: null, recording: false, cancel: false, timer: null };
   var PHRASES = [
-    { id: "P-find", label: "Find the letter that says…", script: "Find the letter that says…" },
+    { id: "P-find", label: "Find the letter…", script: "Find the letter…" },
     { id: "P-yes", label: "Yes! Great job!", script: "Yes! Great job!" },
     { id: "P-try", label: "Try again, you can do it!", script: "Try again, you can do it!" }
   ];
