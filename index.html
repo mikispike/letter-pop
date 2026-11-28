@@ -173,6 +173,30 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .streak { font-size: 24px; font-weight: 500; min-height: 30px; margin-bottom: 20px; background: rgba(255,255,255,.85); padding: 4px 18px; border-radius: 20px; z-index: 2; }
 .confetti { position: fixed; z-index: 9; width: 12px; height: 18px; border-radius: 3px; pointer-events: none; }
 
+
+.pill.holding::after { content: ""; position: absolute; left: 0; bottom: 0; height: 6px; background: var(--coral); border-radius: 3px; animation: fill 2s linear forwards; }
+.pill { position: relative; overflow: hidden; }
+@keyframes fill { from { width: 0; } to { width: 100%; } }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); transform: translateX(-50%); z-index: 20; background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 22px; font-size: 20px; max-width: 90vw; text-align: center; }
+#voice { align-items: stretch; }
+.vscroll { width: min(100%, 900px); margin: 0 auto; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 40px; }
+.vnote { background: rgba(255,255,255,.9); border-radius: 20px; padding: 12px 18px; font-size: 19px; line-height: 1.35; }
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 10px; }
+.vchip { position: relative; height: 58px; border: 0; border-radius: 16px; color: #fff; font: 700 28px var(--glyph); box-shadow: 0 4px 0 rgba(0,0,0,.22); }
+.vchip.phrase { grid-column: span 3; font: 600 17px var(--ui); background: var(--ink-soft); }
+.vchip.sel { outline: 4px solid var(--ink); outline-offset: 2px; }
+.vchip .ok { position: absolute; top: -6px; right: -6px; background: #fff; color: #1a9e4b; border-radius: 11px; font: 600 15px var(--ui); padding: 0 6px; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.vpanel { background: var(--card); border-radius: 24px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 0 rgba(22,48,107,.16); }
+.vscript { font-size: 30px; font-weight: 600; line-height: 1.2; }
+.vscript small { display: block; font-size: 18px; font-weight: 500; color: var(--ink-soft); margin-top: 4px; }
+.vstatus { min-height: 24px; font-size: 19px; color: var(--ink-soft); }
+.vbtns { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn.gray { background: #8a97b8; box-shadow: 0 7px 0 #66739a; }
+.btn.recording { background: #e0243c; box-shadow: 0 7px 0 #a8142a; }
+.btn[disabled] { opacity: .4; }
+.vvoice label { font-size: 19px; font-weight: 500; }
+#vsel { flex: 1; min-width: 200px; min-height: 56px; font: 500 20px var(--ui); border-radius: 18px; border: 3px solid var(--ink-soft); padding: 0 12px; color: var(--ink); background: #fff; }
+
 @media (prefers-reduced-motion: reduce) {
   .cloud, .hint, .choice.hint { animation: none; }
 }
@@ -192,6 +216,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     <button class="pill" id="back" aria-label="Home" hidden>⬅ Home</button>
     <div class="title" id="title">Letter Pop</div>
     <button class="pill" id="caseBtn" aria-label="Switch capital and small letters">ABC</button>
+    <button class="pill" id="micBtn" aria-label="Parents: record your voice (press and hold)">🎙</button>
     <button class="pill" id="soundBtn" aria-label="Sound on or off">🔊</button>
     <div class="pill" id="stars" aria-label="Stars collected">⭐ 0</div>
   </header>
@@ -228,7 +253,28 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     <div class="choices" id="choices"></div>
     <div class="streak" id="streak">Tap the matching letter!</div>
   </section>
+
+  <section class="screen" id="voice" hidden>
+    <div class="vscroll">
+      <div class="vnote">Parents only. Pick a letter, tap <b>Record</b>, and say the words shown in your own voice. Say the letter's <b>sound</b>, not its name. Recordings stay on this iPad.</div>
+      <div class="vgrid" id="vgrid"></div>
+      <div class="vpanel">
+        <div class="vscript" id="vscript"></div>
+        <div class="vstatus" id="vstatus" aria-live="polite"></div>
+        <div class="vbtns">
+          <button class="btn" id="vrec">🎙 Record</button>
+          <button class="btn blue" id="vplay">▶ Play</button>
+          <button class="btn gray" id="vdel">🗑 Delete</button>
+        </div>
+      </div>
+      <div class="vpanel vvoice">
+        <label for="vsel">Backup voice for letters you haven't recorded</label>
+        <div class="vbtns"><select id="vsel"></select><button class="btn blue" id="vtest">🔊 Test</button></div>
+      </div>
+    </div>
+  </section>
 </div>
+<div class="toast" id="toast" hidden></div>
 
 <script>
 (function () {
@@ -241,14 +287,16 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     P: ["pizza", "🍕"], Q: ["queen", "👸"], R: ["rainbow", "🌈"], S: ["sun", "☀️"], T: ["tiger", "🐯"],
     U: ["umbrella", "☂️"], V: ["violin", "🎻"], W: ["whale", "🐳"], X: ["x-ray", "🩻"], Y: ["yo-yo", "🪀"], Z: ["zebra", "🦓"]
   };
-  var SPOKEN = { A: "ay", B: "bee", C: "see", D: "dee", E: "ee", F: "eff", G: "jee", H: "aitch", I: "eye", J: "jay", K: "kay", L: "el", M: "em", N: "en", O: "oh", P: "pee", Q: "cue", R: "are", S: "ess", T: "tee", U: "you", V: "vee", W: "double you", X: "ex", Y: "why", Z: "zee" };
+  var SOUND = { A: "aah", B: "buh", C: "kuh", D: "duh", E: "eh", F: "fuh", G: "guh", H: "huh", I: "ih", J: "juh", K: "kuh", L: "luh", M: "muh", N: "nuh", O: "aw", P: "puh", Q: "kwuh", R: "ruh", S: "suh", T: "tuh", U: "uh", V: "vuh", W: "wuh", X: "ks", Y: "yuh", Z: "zuh" };
+  function phon(L) { return SOUND[L]; }
+  function phonLine(L) { return SOUND[L] + ", " + SOUND[L] + ", " + WORDS[L][0] + "."; }
   var CONFUSABLE = ["BDPQ", "MNWU", "IJLT", "CEGO", "FEPR", "VUYX", "KXHN", "SZ"];
   var PAL = [[352, 100, 62], [36, 100, 50], [148, 65, 42], [207, 100, 56], [262, 95, 66], [318, 95, 62]];
   var PRAISE = ["Great job!", "You did it!", "Awesome!", "Super star!", "Hooray!", "Wow!"];
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var $ = function (id) { return document.getElementById(id); };
-  var state = { stars: 0, seen: {}, upper: true, sound: true, listen: false };
+  var state = { stars: 0, seen: {}, upper: true, sound: true, listen: false, voiceName: "" };
   try {
     var saved = JSON.parse(localStorage.getItem("letterpop.v1") || "null");
     if (saved) { for (var k in saved) { if (k in state) state[k] = saved[k]; } }
@@ -281,22 +329,110 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     boop: function () { tone(230, 150, 0.28, "triangle", 0, 0.2); }
   };
   var voice = null;
-  function pickVoice() {
-    if (!("speechSynthesis" in window)) return;
+  var NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy/i;
+  function rankVoice(v) {
+    var n = v.name, r = 0;
+    if (/premium/i.test(n)) r += 50;
+    if (/enhanced/i.test(n)) r += 40;
+    if (/siri/i.test(n)) r += 35;
+    if (/samantha|ava|allison|susan|karen|moira|tessa|serena|nicky|zoe|joelle/i.test(n)) r += 20;
+    if (/^en[-_]US/i.test(v.lang)) r += 5;
+    return r;
+  }
+  function englishVoices() {
+    if (!("speechSynthesis" in window)) return [];
     var vs = speechSynthesis.getVoices() || [];
-    var en = vs.filter(function (v) { return /^en[-_]/i.test(v.lang); });
-    voice = en.filter(function (v) { return /samantha|karen|moira|tessa|serena|ava|allison/i.test(v.name); })[0] || en[0] || null;
+    return vs.filter(function (v) { return /^en[-_]/i.test(v.lang) && !NOVELTY.test(v.name); })
+      .sort(function (a, b) { return rankVoice(b) - rankVoice(a); });
+  }
+  function pickVoice() {
+    var en = englishVoices(); voice = null;
+    if (state.voiceName) voice = en.filter(function (v) { return v.name === state.voiceName; })[0] || null;
+    if (!voice) voice = en[0] || null;
+    if (typeof fillVoiceSelect === "function") fillVoiceSelect();
   }
   if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function say(text) {
-    if (!state.sound || !("speechSynthesis" in window)) return;
+
+  /* One shared audio element: iPad only lets an element play after a tap has "unlocked" it. */
+  var player = new Audio(), seqToken = 0, unlocked = false;
+  function unlockAudio() {
+    if (unlocked) return; unlocked = true;
     try {
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.rate = 0.82; u.pitch = 1.15; if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-US"; }
-      speechSynthesis.speak(u);
-    } catch (e) { /* ignore */ }
+      player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+      var pr = player.play(); if (pr && pr.catch) pr.catch(function () { unlocked = false; });
+    } catch (e) { unlocked = false; }
   }
+  document.addEventListener("pointerdown", unlockAudio, true);
+  function stopAudio() {
+    seqToken++;
+    try { player.pause(); player.onended = null; player.onerror = null; } catch (e) { /* ignore */ }
+    try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  }
+  function playBlob(blob, done) {
+    var url = URL.createObjectURL(blob), fin = false;
+    function end() { if (fin) return; fin = true; try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } done(); }
+    player.onended = end; player.onerror = end; player.src = url;
+    var pr = player.play(); if (pr && pr.catch) pr.catch(end);
+  }
+  function sayThen(text, done) {
+    if (!("speechSynthesis" in window)) { done(); return; }
+    var fin = false;
+    function end() { if (!fin) { fin = true; done(); } }
+    try {
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.85; u.pitch = 1.05;
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "en-US"; }
+      u.onend = end; u.onerror = end;
+      speechSynthesis.speak(u);
+      setTimeout(end, 9000);
+    } catch (e) { end(); }
+  }
+  /* segs: [{id: recorded-clip id or null, text: spoken by the built-in voice if that clip is not recorded}] */
+  function speak(segs) {
+    if (!state.sound) return;
+    stopAudio();
+    var tok = seqToken, i = 0;
+    (function next() {
+      if (tok !== seqToken || i >= segs.length) return;
+      var seg = segs[i++], blob = seg.id && clipCache[seg.id];
+      if (blob) playBlob(blob, next); else sayThen(seg.text, next);
+    })();
+  }
+  function say(text) { speak([{ id: null, text: text }]); }
+
+  /* ---------- recorded voice clips (kept on this iPad in IndexedDB) ---------- */
+  var clipCache = {};
+  function openDB() {
+    return new Promise(function (res, rej) {
+      try {
+        var r = indexedDB.open("letterpop-voice", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("clips"); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      } catch (e) { rej(e); }
+    });
+  }
+  function loadClips() {
+    return openDB().then(function (db) {
+      return new Promise(function (res) {
+        var out = {}, tx = db.transaction("clips", "readonly"), c = tx.objectStore("clips").openCursor();
+        c.onsuccess = function () { var cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } };
+        tx.oncomplete = function () { res(out); }; tx.onerror = function () { res(out); };
+      });
+    }).then(function (o) { clipCache = o; }).catch(function () { /* no storage: use built-in voice */ });
+  }
+  function writeClip(fn) {
+    return openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction("clips", "readwrite"); fn(tx.objectStore("clips"));
+        tx.oncomplete = function () { res(); }; tx.onerror = tx.onabort = function () { rej(tx.error); };
+      });
+    });
+  }
+  function putClip(id, blob) { clipCache[id] = blob; return writeClip(function (st) { st.put(blob, id); }).catch(function () { /* kept in memory only */ }); }
+  function delClip(id) { delete clipCache[id]; return writeClip(function (st) { st.delete(id); }).catch(function () { /* ignore */ }); }
+  loadClips();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
 
   /* ---------- the 2D -> 3D letter ---------- */
   var live = new Set();
@@ -412,19 +548,19 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   function pcss(p) { return "hsl(" + p[0] + "," + p[1] + "%," + p[2] + "%)"; }
 
   /* ---------- navigation ---------- */
-  var screens = { home: $("home"), explore: $("explore"), play: $("play") };
-  var titles = { home: "Letter Pop", explore: "Learn", play: "Play" };
+  var screens = { home: $("home"), explore: $("explore"), play: $("play"), voice: $("voice") };
+  var titles = { home: "Letter Pop", explore: "Learn", play: "Play", voice: "Record your voice" };
   var current = "home";
   function go(name) {
     speechSynthesisCancel();
-    leaveHome(); leaveExplore(); leavePlay();
+    leaveHome(); leaveExplore(); leavePlay(); leaveVoice();
     current = name;
     for (var k in screens) screens[k].hidden = (k !== name);
     $("back").hidden = (name === "home");
     $("title").textContent = titles[name];
-    if (name === "home") enterHome(); else if (name === "explore") enterExplore(); else enterPlay();
+    if (name === "home") enterHome(); else if (name === "explore") enterExplore(); else if (name === "play") enterPlay(); else enterVoice();
   }
-  function speechSynthesisCancel() { try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+  function speechSynthesisCancel() { stopAudio(); }
 
   /* ---------- home ---------- */
   var heroLetters = [], heroTimer = null;
@@ -486,7 +622,7 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     for (var i = 0; i < chips.length; i++) chips[i].setAttribute("aria-current", i === exIndex ? "true" : "false");
     var c = chips[exIndex]; if (c) $("strip").scrollTo({ left: c.offsetLeft - $("strip").clientWidth / 2 + 26, behavior: "smooth" });
   }
-  function exSpeak() { var L = LETTERS[exIndex]; say(SPOKEN[L] + " is for " + WORDS[L][0] + "."); }
+  function exSpeak() { var L = LETTERS[exIndex]; speak([{ id: "L-" + L, text: phonLine(L) }]); }
   function toggleEx() {
     var L = LETTERS[exIndex];
     if (exLetter.target === 0) {
@@ -540,8 +676,9 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
     $("promptText").hidden = false;
     $("target").parentNode.style.visibility = state.listen ? "hidden" : "visible";
     $("streak").textContent = play.streak > 1 ? "🔥 " + play.streak + " in a row!" : "Tap the matching letter!";
-    play.timer = setTimeout(function () { say("Find the letter " + SPOKEN[target]); }, 450);
+    play.timer = setTimeout(function () { promptSpeak(target); }, 450);
   }
+  function promptSpeak(L) { speak([{ id: "P-find", text: "Find the letter that says" }, { id: "L-" + L, text: phon(L) + "." }]); }
   function choose(tile) {
     if (play.locked) return;
     if (tile.L === play.target) {
@@ -550,16 +687,104 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
       play.tiles.forEach(function (t) { if (t !== tile) t.wrap.classList.add("dim"); t.wrap.classList.remove("hint"); });
       var r = tile.wrap.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2);
       addStar();
-      $("streak").textContent = "⭐ " + PRAISE[rnd(PRAISE.length)];
-      say("Yes, that is " + SPOKEN[tile.L] + "! " + $("streak").textContent.replace("⭐ ", ""));
+      var praise = PRAISE[rnd(PRAISE.length)];
+      $("streak").textContent = "⭐ " + praise;
+      speak([{ id: "P-yes", text: "Yes! " + praise }, { id: "L-" + tile.L, text: phonLine(tile.L) }]);
       play.timer = setTimeout(newRound, 2600);
     } else {
       play.wrong++; play.streak = 0; sfx.boop();
       tile.wrap.classList.remove("shake"); void tile.wrap.offsetWidth; tile.wrap.classList.add("shake");
-      say("That is " + SPOKEN[tile.L] + ". Try again!");
+      speak([{ id: "P-try", text: "That says " + phon(tile.L) + ". Try again!" }]);
       $("streak").textContent = "Try again, you can do it!";
       if (play.wrong >= 2) play.tiles.forEach(function (t) { if (t.L === play.target) t.wrap.classList.add("hint"); });
     }
+  }
+
+
+  /* ---------- parent screen: record your own voice ---------- */
+  var vState = { sel: "L-A", mr: null, recording: false, cancel: false, timer: null };
+  var PHRASES = [
+    { id: "P-find", label: "Find the letter that says…", script: "Find the letter that says…" },
+    { id: "P-yes", label: "Yes! Great job!", script: "Yes! Great job!" },
+    { id: "P-try", label: "Try again, you can do it!", script: "Try again, you can do it!" }
+  ];
+  function vInfo(id) {
+    if (id.indexOf("L-") === 0) { var L = id.slice(2); return { id: id, letter: L, script: phonLine(L) }; }
+    return PHRASES.filter(function (p) { return p.id === id; })[0];
+  }
+  function vStatus(t) { $("vstatus").textContent = t; }
+  function vRefresh() {
+    var chips = $("vgrid").children;
+    for (var i = 0; i < chips.length; i++) {
+      var c = chips[i], id = c.getAttribute("data-id");
+      c.classList.toggle("sel", id === vState.sel);
+      var ok = c.querySelector(".ok"); if (ok) ok.hidden = !clipCache[id];
+    }
+    var info = vInfo(vState.sel), has = !!clipCache[vState.sel];
+    $("vscript").innerHTML = info.letter
+      ? "Letter " + cs(info.letter) + ": say “" + info.script.replace(/\.$/, "") + "”<small>The sound twice, then the word. Not the letter's name.</small>"
+      : "Say: “" + info.script + "”<small>Warm and proud, like you would to your child.</small>";
+    $("vplay").disabled = !has; $("vdel").disabled = !has || vState.recording;
+    $("vrec").textContent = vState.recording ? "⏹ Stop" : (has ? "🎙 Record again" : "🎙 Record");
+    $("vrec").classList.toggle("recording", vState.recording);
+  }
+  function vSelect(id) {
+    if (vState.recording) return;
+    vState.sel = id; vStatus(clipCache[id] ? "Recorded ✓" : "Not recorded yet. The built-in voice is used until you record it."); vRefresh();
+  }
+  function vToggleRecord() {
+    if (vState.recording) { vState.mr.stop(); return; }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || typeof MediaRecorder === "undefined") {
+      vStatus("Recording isn't available here. Open the app from the Home Screen icon in Safari and try again."); return;
+    }
+    stopAudio();
+    var id = vState.sel;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var types = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
+      var mime = types.filter(function (m) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); })[0];
+      var mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream), chunks = [];
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = function () {
+        clearTimeout(vState.timer);
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        vState.recording = false;
+        var blob = new Blob(chunks, { type: mr.mimeType || mime || "audio/mp4" });
+        if (vState.cancel) { vState.cancel = false; return; }
+        if (blob.size < 1500) { vStatus("That was too short. Tap Record and try again."); vRefresh(); return; }
+        putClip(id, blob).then(function () { vStatus("Saved ✓ Playing it back…"); vRefresh(); vPlay(id); });
+      };
+      mr.start(); vState.mr = mr; vState.recording = true; vState.cancel = false;
+      vStatus("Recording… tap Stop when you're done.");
+      vState.timer = setTimeout(function () { if (vState.recording) mr.stop(); }, 10000);
+      vRefresh();
+    }).catch(function () {
+      vStatus("The microphone is blocked. On the iPad: Settings → Apps → Safari → Microphone, choose Ask or Allow, then try again.");
+    });
+  }
+  function vPlay(id) { stopAudio(); if (clipCache[id]) playBlob(clipCache[id], function () {}); }
+  function fillVoiceSelect() {
+    var sel = $("vsel"); if (!sel) return;
+    var en = englishVoices(); sel.innerHTML = "";
+    en.forEach(function (v) {
+      var o = document.createElement("option"); o.value = v.name; o.textContent = v.name + " (" + v.lang + ")";
+      if (voice && v.name === voice.name) o.selected = true; sel.appendChild(o);
+    });
+  }
+  function enterVoice() {
+    var g = $("vgrid"); g.innerHTML = "";
+    function chip(id, text, bg, cls) {
+      var b = document.createElement("button"); b.className = "vchip " + (cls || ""); b.setAttribute("data-id", id);
+      b.style.background = bg || ""; b.textContent = text;
+      var ok = document.createElement("span"); ok.className = "ok"; ok.textContent = "✓"; ok.hidden = true; b.appendChild(ok);
+      b.addEventListener("click", function () { vSelect(id); }); g.appendChild(b);
+    }
+    LETTERS.forEach(function (L, i) { chip("L-" + L, cs(L), pcss(palFor(i)), ""); });
+    PHRASES.forEach(function (p) { chip(p.id, p.label, "", "phrase"); });
+    fillVoiceSelect(); vSelect(vState.sel);
+  }
+  function leaveVoice() {
+    if (vState.recording && vState.mr) { vState.cancel = true; try { vState.mr.stop(); } catch (e) { /* ignore */ } }
+    $("vgrid").innerHTML = "";
   }
 
   /* ---------- wire up ---------- */
@@ -568,9 +793,9 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   $("back").addEventListener("click", function () { go("home"); });
   $("prev").addEventListener("click", function () { stepEx(-1); });
   $("next").addEventListener("click", function () { stepEx(1); });
-  $("exSay").addEventListener("click", function () { if (exLetter && exLetter.target === 1) exSpeak(); else say(SPOKEN[LETTERS[exIndex]]); });
+  $("exSay").addEventListener("click", exSpeak);
   $("exFlip").addEventListener("click", toggleEx);
-  $("hear").addEventListener("click", function () { say("Find the letter " + SPOKEN[play.target]); });
+  $("hear").addEventListener("click", function () { promptSpeak(play.target); });
   $("listenBtn").addEventListener("click", function () {
     state.listen = !state.listen; save();
     $("listenBtn").textContent = "👂 Listen only: " + (state.listen ? "on" : "off");
@@ -582,6 +807,24 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   }
   $("caseBtn").addEventListener("click", function () { state.upper = !state.upper; save(); renderToggles(); go(current); });
   $("soundBtn").addEventListener("click", function () { state.sound = !state.sound; if (!state.sound) speechSynthesisCancel(); save(); renderToggles(); });
+
+  $("vrec").addEventListener("click", vToggleRecord);
+  $("vplay").addEventListener("click", function () { vPlay(vState.sel); });
+  $("vdel").addEventListener("click", function () { delClip(vState.sel).then(function () { vStatus("Deleted. The built-in voice is used for this one."); vRefresh(); }); });
+  $("vsel").addEventListener("change", function () { state.voiceName = this.value; save(); pickVoice(); });
+  $("vtest").addEventListener("click", function () { var L = "B"; sayThen(phonLine(L), function () {}); });
+  // Parents' button: press and hold for 2 seconds so a child can't open it by accident.
+  (function () {
+    var b = $("micBtn"), t = null, toastT = null;
+    function toast(msg) { var el = $("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { el.hidden = true; }, 2600); }
+    function cancel() { clearTimeout(t); t = null; b.classList.remove("holding"); }
+    b.addEventListener("pointerdown", function () {
+      b.classList.add("holding");
+      t = setTimeout(function () { cancel(); go("voice"); }, 2000);
+    });
+    b.addEventListener("pointerup", function () { if (t) { cancel(); toast("Parents: press and hold 🎙 for 2 seconds."); } });
+    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", cancel);
+  })();
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
 
